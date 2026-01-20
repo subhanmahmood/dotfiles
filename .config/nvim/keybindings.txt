@@ -1,0 +1,44 @@
+Neovim Keybindings Reference
+=============================
+Leader key: Space
+
+FILE NAVIGATION
+---------------
+<leader>ff    Find files (Telescope)
+<leader>fg    Live grep (Telescope)
+<leader>fb    List buffers (Telescope)
+<leader>fh    Help tags (Telescope)
+<leader>fs    Document symbols (Telescope)
+<leader>e     Toggle file tree (NvimTree)
+
+LSP
+---
+gd            Go to definition
+gD            Go to declaration
+gi            Go to implementation
+gr            Find references
+K             Hover documentation
+<leader>rn    Rename symbol
+<leader>ca    Code action
+<leader>f     Format file
+[d            Previous diagnostic
+]d            Next diagnostic
+
+EDITING
+-------
+gc            Toggle comment (line)
+gb            Toggle comment (block)
+
+COMPLETION (insert mode)
+------------------------
+<Tab>         Next completion item
+<S-Tab>       Previous completion item
+<CR>          Confirm selection
+<C-Space>     Trigger completion
+<C-e>         Abort completion
+<C-b>         Scroll docs up
+<C-f>         Scroll docs down
+
+GENERAL
+-------
+<leader>      Show which-key hints (wait)
