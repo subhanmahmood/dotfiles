@@ -46,13 +46,15 @@ return {
   },
 
   {
-    "williamboman/mason-lspconfig.nvim",
+    "neovim/nvim-lspconfig",
     dependencies = {
       "williamboman/mason.nvim",
+      "williamboman/mason-lspconfig.nvim",
       "hrsh7th/cmp-nvim-lsp",
     },
     config = function()
       local capabilities = require("cmp_nvim_lsp").default_capabilities()
+      local lspconfig = require("lspconfig")
 
       require("mason-lspconfig").setup({
         ensure_installed = {
@@ -65,34 +67,56 @@ return {
           "lua_ls",
         },
         automatic_installation = true,
-      })
-
-      -- Configure LSP servers using Neovim 0.11 native API
-      vim.lsp.config("ts_ls", { capabilities = capabilities })
-      vim.lsp.config("eslint", { capabilities = capabilities })
-      vim.lsp.config("html", { capabilities = capabilities })
-      vim.lsp.config("cssls", { capabilities = capabilities })
-      vim.lsp.config("tailwindcss", { capabilities = capabilities })
-      vim.lsp.config("jsonls", { capabilities = capabilities })
-      vim.lsp.config("lua_ls", {
-        capabilities = capabilities,
-        settings = {
-          Lua = {
-            diagnostics = {
-              globals = { "vim" },
-            },
-          },
+        handlers = {
+          -- Default handler for all servers
+          function(server_name)
+            lspconfig[server_name].setup({
+              capabilities = capabilities,
+            })
+          end,
+          -- Custom handler for lua_ls
+          ["lua_ls"] = function()
+            lspconfig.lua_ls.setup({
+              capabilities = capabilities,
+              settings = {
+                Lua = {
+                  diagnostics = {
+                    globals = { "vim" },
+                  },
+                },
+              },
+            })
+          end,
         },
       })
-
-      -- Enable configured servers
-      vim.lsp.enable({ "ts_ls", "eslint", "html", "cssls", "tailwindcss", "jsonls", "lua_ls" })
 
       -- LSP Keymaps
       vim.api.nvim_create_autocmd("LspAttach", {
         callback = function(event)
           local opts = { buffer = event.buf }
-          vim.keymap.set("n", "gd", vim.lsp.buf.definition, opts)
+          local client = vim.lsp.get_client_by_id(event.data.client_id)
+
+          -- Go to source definition for TypeScript (skips imports)
+          vim.keymap.set("n", "gd", function()
+            if client and client.name == "ts_ls" then
+              -- Use TypeScript's go to source definition
+              local params = vim.lsp.util.make_position_params()
+              client:request("workspace/executeCommand", {
+                command = "_typescript.goToSourceDefinition",
+                arguments = { params.textDocument.uri, params.position },
+              }, function(err, result)
+                if result and #result > 0 then
+                  vim.lsp.util.jump_to_location(result[1], client.offset_encoding)
+                else
+                  -- Fallback to regular definition
+                  vim.lsp.buf.definition()
+                end
+              end)
+            else
+              vim.lsp.buf.definition()
+            end
+          end, opts)
+
           vim.keymap.set("n", "gD", vim.lsp.buf.declaration, opts)
           vim.keymap.set("n", "gi", vim.lsp.buf.implementation, opts)
           vim.keymap.set("n", "gr", vim.lsp.buf.references, opts)
@@ -223,7 +247,72 @@ return {
   {
     "lewis6991/gitsigns.nvim",
     config = function()
-      require("gitsigns").setup()
+      require("gitsigns").setup({
+        on_attach = function(bufnr)
+          local gs = package.loaded.gitsigns
+          local opts = { buffer = bufnr }
+          vim.keymap.set("n", "]c", gs.next_hunk, opts)
+          vim.keymap.set("n", "[c", gs.prev_hunk, opts)
+          vim.keymap.set("n", "<leader>hp", gs.preview_hunk, opts)
+          vim.keymap.set("n", "<leader>hb", function() gs.blame_line({ full = true }) end, opts)
+          vim.keymap.set("n", "<leader>hs", gs.stage_hunk, opts)
+          vim.keymap.set("n", "<leader>hr", gs.reset_hunk, opts)
+        end,
+      })
+    end,
+  },
+
+  -- VSCode-like buffer tabs
+  {
+    "akinsho/bufferline.nvim",
+    version = "*",
+    dependencies = { "nvim-tree/nvim-web-devicons" },
+    config = function()
+      require("bufferline").setup({
+        options = {
+          mode = "buffers",
+          separator_style = "slant",
+          show_buffer_close_icons = true,
+          show_close_icon = false,
+          diagnostics = "nvim_lsp",
+          always_show_bufferline = true,
+          offsets = {
+            {
+              filetype = "NvimTree",
+              text = "File Explorer",
+              highlight = "Directory",
+              separator = true,
+            },
+          },
+        },
+      })
+      -- Buffer navigation keymaps
+      vim.keymap.set("n", "<Tab>", ":BufferLineCycleNext<CR>", { silent = true, desc = "Next buffer" })
+      vim.keymap.set("n", "<S-Tab>", ":BufferLineCyclePrev<CR>", { silent = true, desc = "Prev buffer" })
+      vim.keymap.set("n", "<leader>bp", ":BufferLinePickClose<CR>", { silent = true, desc = "Pick buffer to close" })
+      vim.keymap.set("n", "<leader>bc", ":bdelete<CR>", { silent = true, desc = "Close current buffer" })
+    end,
+  },
+
+  -- Git UI (like VSCode source control)
+  {
+    "kdheepak/lazygit.nvim",
+    dependencies = { "nvim-lua/plenary.nvim" },
+    keys = {
+      { "<leader>gg", "<cmd>LazyGit<cr>", desc = "LazyGit" },
+      { "<leader>gf", "<cmd>LazyGitFilterCurrentFile<cr>", desc = "LazyGit file history" },
+    },
+  },
+
+  -- Diffview for viewing git diffs
+  {
+    "sindrets/diffview.nvim",
+    dependencies = { "nvim-lua/plenary.nvim" },
+    config = function()
+      require("diffview").setup()
+      vim.keymap.set("n", "<leader>gd", ":DiffviewOpen<CR>", { silent = true, desc = "Open diff view" })
+      vim.keymap.set("n", "<leader>gh", ":DiffviewFileHistory %<CR>", { silent = true, desc = "File history" })
+      vim.keymap.set("n", "<leader>gq", ":DiffviewClose<CR>", { silent = true, desc = "Close diff view" })
     end,
   },
 
@@ -266,7 +355,17 @@ return {
     "folke/which-key.nvim",
     event = "VeryLazy",
     config = function()
-      require("which-key").setup()
+      local wk = require("which-key")
+      wk.setup()
+      wk.add({
+        { "<leader>?", desc = "Show shortcuts help" },
+        { "<leader>b", group = "Buffers" },
+        { "<leader>c", group = "Copy paths" },
+        { "<leader>f", group = "Find/Format" },
+        { "<leader>g", group = "Git" },
+        { "<leader>h", group = "Git hunks" },
+        { "<leader>r", group = "Refactor" },
+      })
     end,
   },
 }
